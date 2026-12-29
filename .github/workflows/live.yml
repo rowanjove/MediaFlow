@@ -24,6 +24,7 @@ jobs:
           RUN_LIVE_PARSE: '1'
           LIVE_HOSTED_PROBES: '1'
           LIVE_WARNINGS_FILE: ${{ runner.temp }}/live-warnings.jsonl
+          LIVE_VERIFIED_FILE: ${{ runner.temp }}/live-verified.jsonl
           LIVE_DOUYIN_URL: ${{ secrets.LIVE_DOUYIN_URL }}
           LIVE_XHS_URL: ${{ secrets.LIVE_XHS_URL }}
           LIVE_BILIBILI_URL: ${{ secrets.LIVE_BILIBILI_URL }}
@@ -48,6 +49,10 @@ jobs:
           for (const [name, detail] of warnings) {
             console.log('::warning title=Probe ' + name + '::' + detail);
           }
+          const verifiedFile = process.env.RUNNER_TEMP + '/live-verified.jsonl';
+          const verified = new Map(fs.existsSync(verifiedFile)
+            ? fs.readFileSync(verifiedFile, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+            : []);
           let ok = 0, failed = 0, skipped = 0;
           const lines = ['## Live parse results', '', '| Platform | Result |', '|---|---|'];
           for (const suite of report.testResults) {
@@ -60,9 +65,13 @@ jobs:
                 else if (result === 'failed') failed++;
                 else skipped++;
               }
-              lines.push('| ' + name + ' | ' + result + ' |');
+              const evidence = verified.get(test.title);
+              const description = evidence ? 'Read media headers × ' + evidence :
+                result === 'passed' ? 'Parsed URL only' : result;
+              lines.push('| ' + name + ' | ' + description + ' |');
             }
           }
-          lines.push('', 'Parsed ' + ok + ' · warnings ' + warnings.size + ' · failed ' + failed + ' · skipped ' + skipped);
+          lines.push('', 'Parsed ' + ok + ' (media headers checked for ' + verified.size +
+            ') · warnings ' + warnings.size + ' · failed ' + failed + ' · skipped ' + skipped);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
           NODE

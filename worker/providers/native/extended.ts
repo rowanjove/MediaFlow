@@ -384,17 +384,19 @@ async function parseZuiyou(input: ProviderParseInput, ctx: ProviderContext): Pro
 }
 
 async function parseLishipin(input: ProviderParseInput, ctx: ProviderContext): Promise<ProviderRawResult> {
-  const videoId =
-    input.contentId || input.url.pathname.replace(/^\/detail_/, '').replace(/\/$/, '');
-  if (!videoId) fail('lishipin', '无法解析梨视频 id');
+  const videoId = input.contentId || input.url.pathname.match(/^\/(?:detail|video)_(\d+)(?:\.html)?\/?$/)?.[1];
+  if (!videoId || !/^\d+$/.test(videoId)) fail('lishipin', '无法解析梨视频 id');
   const mrd = Math.floor(Date.now() / 1000);
   const json = await fetchJson(
     `https://www.pearvideo.com/videoStatus.jsp?contId=${videoId}&mrd=${mrd}`,
     ctx,
-    { headers: { Referer: `https://www.pearvideo.com/detail_${videoId}`, 'User-Agent': DESKTOP_UA } }
+    { headers: { Referer: 'https://www.pearvideo.com/video_' + videoId, 'User-Agent': DESKTOP_UA } }
   );
+  if (String(json.resultCode) === '5' && /下线|删除/.test(json.resultMsg)) {
+    throw new AppError('CONTENT_NOT_FOUND', '梨视频原作品已下线', { platform: 'lishipin' });
+  }
   const src = json.videoInfo?.videos?.srcUrl;
-  if (!src) fail('lishipin', '梨视频数据缺失');
+  if (typeof src !== 'string' || !/^https?:\/\//i.test(src)) fail('lishipin', '梨视频数据缺失');
   const timer = String(json.systemTime || '');
   const url = timer ? src.replace(timer, `cont-${videoId}`) : src;
   return result('lishipin', input, { cover: json.videoInfo?.video_image, url });
@@ -504,11 +506,31 @@ async function parseXinpianchang(input: ProviderParseInput, ctx: ProviderContext
   const m = html.match(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
   if (!m?.[1]) fail('xinpianchang', '新片场页面无数据');
   const data = JSON.parse(m[1].trim())?.props?.pageProps?.detail;
-  const progressives: any[] = data?.video?.content?.progressive || [];
-  if (progressives.length === 0) fail('xinpianchang', '未找到新片场视频');
+  if (data?.is_private || data?.user_permission?.download_status === false) {
+    throw new AppError('PRIVATE_CONTENT', '新片场作品未开放访问或下载', { platform: 'xinpianchang' });
+  }
+  let progressives = data?.video?.content?.progressive;
+  const info = data?.video;
+  if (!progressives?.length && info?.isNewModServer && typeof info.vid === 'string' &&
+      /^[a-zA-Z0-9_-]+$/.test(info.vid) && info.appKey && info.token && Number.isFinite(info.expiredAt)) {
+    // Use only the public player's own short-lived metadata. Never follow redirects with its token.
+    const api = new URL('https://mod-api.xinpianchang.com/mod/api/v2/media/' + info.vid);
+    api.searchParams.set('appKey', info.appKey);
+    api.searchParams.set('token', info.token);
+    api.searchParams.set('expiredAt', String(info.expiredAt));
+    api.searchParams.set('extend', 'userInfo,userStatus');
+    const player = await fetchJson(api.href, ctx, {
+      redirect: 'error', headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://www.xinpianchang.com/' },
+    }, 'xinpianchang');
+    if (player?.data?.private || player?.data?.mid !== info.vid) {
+      fail('xinpianchang', '未获得当前作品的公开播放数据');
+    }
+    progressives = player.data.resource?.progressive;
+  }
+  if (!Array.isArray(progressives) || !progressives.length) fail('xinpianchang', '未找到新片场视频');
 
   const mediaList: MediaResource[] = progressives
-    .filter((p: any) => Boolean(p.url))
+    .filter((p: any) => typeof p?.url === 'string' && /^(?:https?:)?\/\//i.test(p.url))
     .map((p: any, idx: number) => ({
       type: 'video' as const,
       url: p.url,
@@ -520,13 +542,13 @@ async function parseXinpianchang(input: ProviderParseInput, ctx: ProviderContext
       direct: true,
     }));
 
+  if (!mediaList.length) fail('xinpianchang', '新片场未返回可用流地址');
   return result('xinpianchang', input, {
     title: data.title,
     author: data.author?.userinfo?.username,
     avatar: data.author?.userinfo?.avatar,
     cover: data.cover,
-    mediaList: mediaList.length > 0 ? mediaList : undefined,
-    url: mediaList.length === 0 ? progressives[0].url : undefined,
+    mediaList,
   });
 }
 
@@ -567,6 +589,12 @@ function decodeMeipai(videoBs64: string): string {
 
 async function parseMeipai(input: ProviderParseInput, ctx: ProviderContext): Promise<ProviderRawResult> {
   const html = await fetchText(input.url.toString(), ctx, { 'User-Agent': DESKTOP_UA });
+  if (/id=["']detailVideo["'][^>]*>[^]*?请打开美拍\s*APP\s*查看/i.test(html)) {
+    fail('meipai', '美拍仅允许在应用内查看此内容', true);
+  }
+  const video = html.match(/<video\b[^>]*>[\s\S]*?<\/video>/i)?.[0];
+  const publicSrc = video?.match(/<(?:video|source)\b[^>]*\ssrc=["']((?:https:)?\/\/[^"']+)["']/i)?.[1];
+  if (publicSrc) return result('meipai', input, { url: publicSrc.replace(/&amp;/g, '&') });
   const bs64 = html.match(/data-video="([^"]+)"/)?.[1];
   if (!bs64) fail('meipai', '无法解析美拍视频参数');
   let url: string;

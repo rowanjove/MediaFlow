@@ -50,7 +50,7 @@ export class ProviderRouter {
     }
   }
 
-  getProvidersForPlatform(platform: Platform): MediaProvider[] {
+  getProvidersForPlatform(platform: Platform, context?: ProviderContext): MediaProvider[] {
     const ids = this.platformMap.get(platform) || [];
     const now = Date.now();
     const scored: { provider: MediaProvider; score: number }[] = [];
@@ -59,6 +59,9 @@ export class ProviderRouter {
     for (const id of ids) {
       const p = this.providers.get(id);
       if (!p) continue;
+      // A missing optional backend is not an attempted parse. Keep the native error
+      // even when a prior request has changed the router's health scores.
+      if (context && ids.length > 1 && p.isConfigured?.(context) === false) continue;
       allRegistered.push(p);
       const stat = this.stats.get(id);
       if (stat?.circuitOpenUntil && stat.circuitOpenUntil > now) {
@@ -118,7 +121,7 @@ export class ProviderRouter {
     input: ProviderParseInput,
     context: ProviderContext
   ): Promise<ParseResult> {
-    const available = this.getProvidersForPlatform(input.platform);
+    const available = this.getProvidersForPlatform(input.platform, context);
     if (available.length === 0) {
       throw new AppError(
         'UNSUPPORTED_PLATFORM',

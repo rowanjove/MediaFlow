@@ -79,7 +79,7 @@ export function identifyPlatform(url: URL): { platform: Platform; contentId?: st
   }
 
   if (isDomainMatch(host, 'pearvideo.com')) {
-    const m = path.match(/detail_(\d+)/);
+    const m = path.match(/^\/(?:detail|video)_(\d+)(?:\.html)?\/?$/);
     return { platform: 'lishipin', contentId: m?.[1] };
   }
 

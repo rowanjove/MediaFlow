@@ -42,15 +42,22 @@ Built for Cloudflare Workers edge environment. Parses public media links and ret
 | Category | Platform | Strategy | Fallback Route | Credentials |
 |---|---|---|---|---|
 | **Domestic Core** | **Douyin** | Native (Dual-route) | Primary API $\rightarrow$ Share page RouterData | None |
-| | **Bilibili** | Native (WBI sign) | DASH video/audio split $\rightarrow$ MP4 stream | None (1080P+ needs Cookie) |
-| | **Xiaohongshu** | Native (State extract)| InitialState $\rightarrow$ OpenGraph meta | None (Original photos) |
+| | **Bilibili** | Native (WBI sign) | DASH video/audio split $\rightarrow$ MP4 stream | Tracks may require the original page as referrer |
+| | **Xiaohongshu** | Native (State extract)| InitialState $\rightarrow$ OpenGraph meta | Public web notes only |
 | | **Kuaishou** | Native (GraphQL/HTML) | InitState $\rightarrow$ Regex pattern matching | None |
 | | **Weibo** | Native (Visitor session)| Auto visitor cookie exchange $\rightarrow$ Mobile API | None (Private posts need SUB) |
 | **Global Core** | **TikTok** | Native + Cobalt | WebApp parser $\rightarrow$ Cobalt endpoint | None |
-| | **X (Twitter)** | Native + Cobalt | Syndication API $\rightarrow$ Cobalt endpoint | None |
-| | **YouTube** | Native + Cobalt | Innertube API $\rightarrow$ Cobalt endpoint | None |
+| | **X (Twitter)** | Syndication + FxEmbed | Public post fallback and optional Cobalt | Subject to upstream availability |
+| | **YouTube** | Native + Cobalt | Innertube API $\rightarrow$ Cobalt endpoint  | May require login or verification |
 | | **Instagram** | Cobalt | Primary instance $\rightarrow$ Fallback node pool | Cobalt instance required |
 | **Extended (19)** | Soda Music, Pipixia, Xigua, Weishi, Zuiyou, AcFun, Xinpianchang, etc. | Worker Native Ext. | Standalone page / public API extractors | None |
+
+### Live availability
+
+- The Wrangler configuration enables [FxEmbed](https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API) for public X posts. On a retryable native failure the Worker sends only the numeric post ID to this service. Set ENABLE_FXEMBED to 0 to disable it. Cobalt is configured separately.
+- Bilibili tracks may require the original page as referrer. App-only Xiaohongshu and Meipai pages and YouTube sign-in prompts do not provide downloadable media. Xinpianchang lists only renditions with public playback URLs.
+- Run npm run test:live locally for strict checks. The seven platforms above, including Pear Video, receive byte-range checks of the first 1024 bytes of each resource. This verifies media headers, not full playback. Hosted runs report known access restrictions separately. Failed reads and invalid headers fail the run. Offline tests cannot establish live availability.
+
 
 > Note: Actual availability depends on upstream platform updates. Check `GET /api/v1/platforms` for the live registered status on your node.
 

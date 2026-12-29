@@ -168,7 +168,8 @@ import ResultCard from './ResultCard.astro';
       videoSection.classList.remove('hidden');
       let dashNotice = document.getElementById('dash-notice');
 
-      if (isDash) {
+      const needsSource = data.platform === 'bilibili' && videos.some((v: any) => v.direct === false);
+      if (isDash || needsSource) {
         resVideoPlayer.classList.add('hidden');
         if (!dashNotice) {
           dashNotice = document.createElement('div');
@@ -176,7 +177,8 @@ import ResultCard from './ResultCard.astro';
           dashNotice.className = 'p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-xs text-amber-300 mb-3 text-center';
           resVideoPlayer.parentElement?.insertBefore(dashNotice, resVideoPlayer);
         }
-        dashNotice.textContent = '提示：检测到音视频分离流 (DASH 格式)，请分别下载下方的视频轨与音频轨后合成播放。';
+        dashNotice.textContent = (isDash ? 'DASH 视频和音频为独立轨道。' : '') +
+          (needsSource ? 'B 站媒体可能要求原视频页作为请求来源，直接打开可能返回 403。请使用“原链接”在 B 站播放。' : '请分别下载后合成播放。');
         dashNotice.classList.remove('hidden');
         resVideoPlayer.src = '';
       } else {
@@ -193,7 +195,7 @@ import ResultCard from './ResultCard.astro';
         btn.rel = 'noopener noreferrer';
         btn.download = v.filename || `video_${i + 1}.mp4`;
         btn.className = 'btn-primary';
-        btn.textContent = `下载 ${v.quality || '原画视频'}`;
+        btn.textContent = `${needsSource ? '查看' : '下载'} ${v.quality || '原画视频'}`;
         videoActions.appendChild(btn);
 
         const copyBtn = document.createElement('button');

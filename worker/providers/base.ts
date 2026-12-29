@@ -46,6 +46,7 @@ export interface MediaProvider {
   readonly platforms: Platform[];
 
   supports(platform: Platform, url?: URL): boolean;
+  isConfigured?(context: ProviderContext): boolean;
 
   parse(
     input: ProviderParseInput,

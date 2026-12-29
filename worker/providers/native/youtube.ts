@@ -25,6 +25,7 @@ async function innertube(
     },
   ];
 
+  let restriction: AppError | undefined;
   for (const c of clients) {
     try {
       const res = await fetch('https://www.youtube.com/youtubei/v1/player?prettyPrint=false', {
@@ -46,14 +47,20 @@ async function innertube(
           racyCheckOk: true,
         }),
       });
+      if ([401, 403, 429].includes(res.status)) {
+        restriction = new AppError('UPSTREAM_BLOCKED', 'YouTube HTTP ' + res.status, { platform: 'youtube' });
+        continue;
+      }
       const json = (await res.json()) as any;
-      const formats = [
-        ...(json?.streamingData?.formats || []),
-        ...(json?.streamingData?.adaptiveFormats || []),
-      ];
-      const picked =
-        formats.find((f: any) => f.url && String(f.mimeType || '').includes('video/mp4')) ||
-        formats.find((f: any) => f.url);
+      if (json?.playabilityStatus?.status === 'LOGIN_REQUIRED') {
+        restriction = new AppError('COOKIE_REQUIRED', 'YouTube 要求登录或人机验证，当前未获取播放地址', {
+          platform: 'youtube', isRetryable: true,
+        });
+        continue;
+      }
+      // Never advertise an adaptive audio-only or silent video track as a complete MP4.
+      const picked = json?.streamingData?.formats?.find((f: any) =>
+        /^https:\/\//i.test(f.url) && /^video\/mp4\b/i.test(f.mimeType));
       if (picked?.url) {
         return {
           url: picked.url,
@@ -61,10 +68,11 @@ async function innertube(
           cover: json.videoDetails?.thumbnail?.thumbnails?.slice(-1)?.[0]?.url,
         };
       }
-    } catch {
-      /* try next client */
+    } catch (err) {
+      if (signal.aborted) throw err;
     }
   }
+  if (restriction) throw restriction;
   return null;
 }
 

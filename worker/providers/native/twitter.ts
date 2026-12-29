@@ -23,6 +23,46 @@ export class TwitterProvider implements MediaProvider {
       throw new AppError('PARSE_FAILED', '未识别到推文 ID', { platform: 'twitter' });
     }
 
+    try {
+      return await this.syndication(input, context, statusId);
+    } catch (err) {
+      if (context.env.ENABLE_FXEMBED !== '1' || context.signal.aborted ||
+          !/^\d{1,22}$/.test(statusId) || (err instanceof AppError && !err.isRetryable)) throw err;
+      // Opt-in public metadata only. Do not forward the input URL, author, cookies or search params.
+      const resp = await fetch('https://api.fxtwitter.com/i/status/' + statusId, {
+        signal: context.signal, redirect: 'error',
+        headers: { 'User-Agent': 'MediaFlow/1.0 (+https://github.com/rowanjove/MediaFlow)' },
+      });
+      if (!resp.ok) {
+        throw new AppError('UPSTREAM_BLOCKED', 'FxEmbed HTTP ' + resp.status, { platform: 'twitter' });
+      }
+      const post = ((await resp.json()) as any)?.tweet;
+      if (String(post?.id) !== statusId || !Array.isArray(post.media?.all)) {
+        throw new AppError('PARSE_FAILED', 'FxEmbed 未提供该帖的媒体', { platform: 'twitter' });
+      }
+      const media = post.media.all.flatMap((item: any, i: number) => {
+        const photo = item?.type === 'photo';
+        if (!photo && !['video', 'gif'].includes(item?.type)) return [];
+        if (typeof item.url !== 'string' || /["'<>\s\\]/.test(item.url)) return [];
+        const url = URL.canParse(item.url) ? new URL(item.url) : null;
+        if (!url || url.origin !== (photo ? 'https://pbs.twimg.com' : 'https://video.twimg.com') ||
+            url.username || url.password || (!photo && !/\.mp4$/i.test(url.pathname))) return [];
+        return [{ type: photo ? 'image' : 'video', url: url.href, width: item.width, height: item.height,
+          filename: 'twitter_' + statusId + '_' + (i + 1) + (photo ? '.jpg' : '.mp4'), direct: true }];
+      });
+      if (!media.length) throw new AppError('PARSE_FAILED', 'FxEmbed 无可用媒体地址', { platform: 'twitter' });
+      const images = media.filter((m: any) => m.type === 'image').length;
+      return {
+        platform: 'twitter', sourceUrl: input.url.href, contentId: statusId,
+        canonicalUrl: 'https://x.com/i/status/' + statusId,
+        author: { name: post.author?.name },
+        content: { type: !images ? 'video' : images === media.length ? 'images' : 'mixed', title: post.text },
+        media,
+      };
+    }
+  }
+
+  private async syndication(input: ProviderParseInput, context: ProviderContext, statusId: string): Promise<ProviderRawResult> {
     const token = syndicationToken(statusId);
     const apiUrl = `https://cdn.syndication.twimg.com/tweet-result?id=${statusId}&lang=en&token=${token}`;
     const res = await fetch(apiUrl, {
@@ -61,12 +101,12 @@ export class TwitterProvider implements MediaProvider {
         .filter((v) => v.content_type === 'video/mp4')
         .sort((a, b) => (b.bitrate || 0) - (a.bitrate || 0));
 
-      const media = (mp4s.length ? mp4s : variants)
-        .filter((v) => v.src)
+      const media = mp4s
+        .filter((v) => v.src || v.url)
         .slice(0, 3)
         .map((best: any) => ({
           type: 'video' as const,
-          url: best.src,
+          url: best.src || best.url,
           quality: best.bitrate ? `${Math.round(best.bitrate / 1000)}k` : '高清',
           filename: `twitter_${statusId}.mp4`,
           direct: true,

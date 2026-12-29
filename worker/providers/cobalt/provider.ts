@@ -23,7 +23,7 @@ export class CobaltProvider implements MediaProvider {
     return this.platforms.includes(platform);
   }
 
-  async parse(input: ProviderParseInput, context: ProviderContext): Promise<ProviderRawResult> {
+  private endpoints(context: ProviderContext) {
     const apiKey = String(context.env.COBALT_API_KEY || '').trim();
     const primaryUrl = String(context.env.COBALT_PRIMARY_URL || '').trim();
     const fallbackUrls = String(context.env.COBALT_FALLBACK_URLS || '')
@@ -31,12 +31,20 @@ export class CobaltProvider implements MediaProvider {
       .map((s) => s.trim())
       .filter(Boolean);
 
-    const endpoints = [primaryUrl, ...fallbackUrls].filter((url) => {
+    return [primaryUrl, ...fallbackUrls].filter((url) => {
       if (!url) return false;
       if (!apiKey && isHostedCobalt(url)) return false;
       return true;
     });
+  }
 
+  isConfigured(context: ProviderContext) {
+    return this.endpoints(context).length > 0;
+  }
+
+  async parse(input: ProviderParseInput, context: ProviderContext): Promise<ProviderRawResult> {
+    const apiKey = String(context.env.COBALT_API_KEY || '').trim();
+    const endpoints = this.endpoints(context);
     if (endpoints.length === 0) {
       throw new AppError(
         'PARSE_FAILED',

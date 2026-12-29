@@ -5,7 +5,8 @@ describe('public live probe policy', () => {
   it.each([
     ['bilibili', 'UPSTREAM_BLOCKED', 'B站 API 请求受阻 HTTP 412'],
     ['xiaohongshu', 'UPSTREAM_BLOCKED', '小红书仅允许在应用内查看此内容'],
-    ['twitter', 'PARSE_FAILED', '该国际平台需要自建 Cobalt。'],
+    ['youtube', 'COOKIE_REQUIRED', 'YouTube 要求登录或人机验证'],
+    ['meipai', 'UPSTREAM_BLOCKED', '美拍仅允许在应用内查看此内容'],
     ['xiaohongshu', 'CONTENT_NOT_FOUND', '小红书返回 404 提示页，无法确认笔记状态'],
     ['xiaohongshu', 'UPSTREAM_BLOCKED', '小红书返回应用或登录限制页'],
     ['weibo', 'COOKIE_REQUIRED', 'login'],
@@ -25,6 +26,8 @@ describe('public live probe policy', () => {
     ['lishipin', 'PARSE_FAILED', '梨视频数据缺失'],
     ['douyin', 'PARSE_FAILED', 'fetch failed'],
     ['twitter', 'PARSE_FAILED', '需要自建 Cobalt'],
+    ['youtube', 'COOKIE_REQUIRED', 'YouTube 要求登录或人机验证'],
+    ['meipai', 'PARSE_FAILED', '无法解析美拍视频参数'],
   ])('preserves strict failures for %s with configured endpoints', (platform, code, message) => {
     expect(warningReason(platform, code, message, true, true)).toBeUndefined();
   });

@@ -39,6 +39,7 @@ export interface Env {
   WEIBO_COOKIE?: string;
   ADMIN_SECRET?: string;
   COBALT_PRIMARY_URL?: string;
+  ENABLE_FXEMBED?: string;
   COBALT_FALLBACK_URLS?: string;
   COBALT_API_KEY?: string;
   RATE_LIMIT_COUNT?: string;

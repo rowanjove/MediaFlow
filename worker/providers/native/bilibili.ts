@@ -153,7 +153,7 @@ export class BilibiliProvider implements MediaProvider {
               width: bestVideo.width,
               height: bestVideo.height,
               filename: `bilibili_${bvid}_video.m4s`,
-              direct: true,
+              direct: false,
             });
           }
         }
@@ -169,7 +169,7 @@ export class BilibiliProvider implements MediaProvider {
               url: aUrl,
               quality: '高品质音频轨 (HQ Audio)',
               filename: `bilibili_${bvid}_audio.m4a`,
-              direct: true,
+              direct: false,
             });
           }
         }
@@ -181,7 +181,7 @@ export class BilibiliProvider implements MediaProvider {
           quality: '高清视频 (MP4)',
           sizeBytes: durl[0].size,
           filename: `bilibili_${bvid}.mp4`,
-          direct: true,
+          direct: false,
         });
       }
     }

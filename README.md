@@ -42,15 +42,22 @@
 | 分类 | 平台 | 解析策略 | 降级机制 (Fallback) | 凭据依赖 |
 |---|---|---|---|---|
 | **国内主流** | **抖音** | Native (双路线) | 主 API $\rightarrow$ 分享页 RouterData 提取 | 免登录 |
-| | **哔哩哔哩** | Native (WBI 签名) | DASH 高清分轨 $\rightarrow$ MP4 兼容流 | 免登录 (1080P+ 需 Cookie) |
-| | **小红书** | Native (State 提取) | InitialState $\rightarrow$ OpenGraph 兜底 | 免登录 (原图直出) |
+| | **哔哩哔哩** | Native (WBI 签名) | DASH 高清分轨 $\rightarrow$ MP4 兼容流 | 分轨可能要求原页面来源 |
+| | **小红书** | Native (State 提取) | InitialState $\rightarrow$ OpenGraph 兜底 | 限网页公开笔记 |
 | | **快手** | Native (GraphQL/HTML) | InitState $\rightarrow$ 正则备用匹配 | 免登录 |
 | | **微博** | Native (访客 Session) | 自动访客 Cookie 交换 $\rightarrow$ 移动端 API | 免登录 (私密博文需 Cookie) |
 | **国际平台** | **TikTok** | Native + Cobalt | WebApp 页面解析 $\rightarrow$ Cobalt 服务端点 | 免登录 |
-| | **X (Twitter)** | Native + Cobalt | Syndication API $\rightarrow$ Cobalt 服务端点 | 免登录 |
-| | **YouTube** | Native + Cobalt | Innertube API $\rightarrow$ Cobalt 服务端点 | 免登录 |
+| | **X (Twitter)** | Syndication + FxEmbed | 公开帖备用解析，可另配 Cobalt | 取决于上游访问条件 |
+| | **YouTube** | Native + Cobalt | Innertube API $\rightarrow$ Cobalt 服务端点  | 可能要求登录或验证 |
 | | **Instagram** | Cobalt | 主实例 $\rightarrow$ 备用 Cobalt 节点轮询池 | 需配置 Cobalt 节点 |
 | **扩展平台 (19 个)** | 汽水音乐、皮皮虾、西瓜视频、微视、最右、AcFun、新片场、好看视频等 | Worker Native 扩展解析器 | 单平台独立页面/公开数据流解析 | 免登录 |
+
+### 实际可用性与巡检
+
+- 仓库的 Wrangler 配置启用了 X 公开帖备用服务。原生解析可重试但未成功时，Worker 只向 [FxEmbed](https://github.com/FxEmbed/FxEmbed/wiki/Status-Fetch-API) 发送帖子数字 ID。若不希望使用该服务，请把 ENABLE_FXEMBED 设为 0。自建 Cobalt 是单独的选项。
+- B 站 DASH 分轨可能需要原视频页作为请求来源，直接打开可能收到 403。小红书、美拍的 App 限制页和 YouTube 的登录验证不会被当作可下载媒体。新片场仅列出公开播放器提供地址的清晰度。
+- 在本地运行 npm run test:live 可严格检查内置样本。X、梨视频、新片场、B 站、小红书、美拍和 YouTube 还会按资源请求前 1024 字节并验证文件头。检查不覆盖全片播放。托管巡检会单列已识别的访问限制，媒体读取或格式错误仍会失败。普通 npm test 不测试线上可用性。
+
 
 > 注：平台真实可用性随上游接口迭代变化。可通过 `GET /api/v1/platforms` 获取当前节点的实时注册列表。
 

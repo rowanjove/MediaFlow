@@ -165,14 +165,12 @@ export class XiaohongshuProvider implements MediaProvider {
     // 图文笔记处理
     const imageList: any[] = note.imageList || [];
     const media = imageList.map((img, idx) => {
-      let rawUrl =
-        img.urlDefault ||
+      // Preserve the complete CDN query, including any expiry / access parameters.
+      const rawUrl =
         img.urlOriginal ||
+        img.urlDefault ||
         img.infoList?.find((x: any) => x.imageScene === 'H5_DTL')?.url ||
         img.url;
-      if (rawUrl && rawUrl.includes('?')) {
-        rawUrl = rawUrl.split('?')[0];
-      }
       return {
         type: 'image' as const,
         url: rawUrl,
@@ -180,7 +178,10 @@ export class XiaohongshuProvider implements MediaProvider {
         filename: `xhs_${note.noteId}_${idx + 1}.jpg`,
         direct: true,
       };
-    });
+    }).filter(item => typeof item.url === 'string' && /^(?:https?:)?\/\//i.test(item.url));
+    if (!media.length) {
+      throw new AppError('PARSE_FAILED', '小红书未返回可用图片地址', { platform: 'xiaohongshu' });
+    }
 
     return {
       platform: 'xiaohongshu',

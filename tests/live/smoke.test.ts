@@ -1,4 +1,5 @@
 import { appendFileSync } from 'node:fs';
+import { verifyMedia } from './media';
 import { warningReason } from './policy';
 import { describe, it, expect } from 'vitest';
 import worker from '../../worker/index';
@@ -13,15 +14,15 @@ const cases: Array<{ platform: string; url: string; mustSucceed?: boolean }> = [
   { platform: 'xiaohongshu', url: 'https://xhslink.cn/o/8KUUva15p82', mustSucceed: true },
   { platform: 'qsmusic', url: 'https://qishui.douyin.com/s/iXfucf4F/', mustSucceed: true },
   { platform: 'twitter', url: 'https://x.com/AYi_AInotes/status/2094403099234386187', mustSucceed: true },
-  { platform: 'lishipin', url: 'https://www.pearvideo.com/detail_1791232', mustSucceed: true },
+  { platform: 'lishipin', url: 'https://www.pearvideo.com/video_1808520', mustSucceed: true },
   { platform: 'weibo', url: 'https://weibo.com/1956700750/5338266484347047', mustSucceed: true },
   { platform: 'haokan', url: 'https://haokan.baidu.com/v?vid=3321366250719491589', mustSucceed: true },
   { platform: 'acfun', url: 'https://www.acfun.cn/v/ac48831564', mustSucceed: true },
   { platform: 'huya', url: 'https://v.huya.com/play/928604826.html', mustSucceed: true },
-  { platform: 'youtube', url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw' },
+  { platform: 'youtube', url: 'https://www.youtube.com/watch?v=jNQXAC9IVRw', mustSucceed: true },
   { platform: 'weibo', url: 'https://video.weibo.com/show?fid=1034:5336294365265960' },
-  { platform: 'xinpianchang', url: 'https://www.xinpianchang.com/a13813473' },
-  { platform: 'meipai', url: 'https://www.meipai.com/media/6961962339685660636' },
+  { platform: 'xinpianchang', url: 'https://www.xinpianchang.com/a13813473', mustSucceed: true },
+  { platform: 'meipai', url: 'https://www.meipai.com/media/6961962339685660636', mustSucceed: true },
 ];
 
 async function parse(url: string) {
@@ -33,6 +34,7 @@ async function parse(url: string) {
   const res = await worker.fetch(
     req,
     {
+      ENABLE_FXEMBED: '1',
       COBALT_PRIMARY_URL: process.env.COBALT_PRIMARY_URL || '',
       COBALT_API_KEY: process.env.COBALT_API_KEY || '',
       RATE_LIMIT_COUNT: '1000',
@@ -54,6 +56,10 @@ describe.skipIf(!enabled)('真实链接冒烟', () => {
         expect(Array.isArray(data.media)).toBe(true);
         expect(data.media.length).toBeGreaterThan(0);
         expect(data.media[0].url).toMatch(/^https?:\/\//);
+        const checked = await verifyMedia(platform, data.media, data.source?.canonicalUrl);
+        if (checked && process.env.LIVE_VERIFIED_FILE) {
+          appendFileSync(process.env.LIVE_VERIFIED_FILE, JSON.stringify([label, data.media.length]) + '\n');
+        }
         console.log(JSON.stringify({ platform, ok: true, media: data.media.length }));
         return;
       }
