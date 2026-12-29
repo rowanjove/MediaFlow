@@ -15,31 +15,25 @@ const cases = [
 ];
 
 describe.skipIf(!enabled)('Live parse（真实公开链接）', () => {
-  it.each(cases)('$platform 能识别并返回结构化结果或明确错误码', async ({ url }) => {
-    if (!url) {
-      expect(true).toBe(true);
-      return;
-    }
+  for (const { platform, url } of cases) {
+    it.skipIf(!url)(platform + ' 能返回媒体结果', async () => {
 
-    const req = new Request('http://localhost/api/v1/parse', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url }),
-    });
-    const env = {
-      COBALT_PRIMARY_URL: process.env.COBALT_PRIMARY_URL || '',
-      RATE_LIMIT_COUNT: '1000',
-    };
-    const res = await worker.fetch(req, env, {} as any);
-    const data = (await res.json()) as any;
-    expect(data.requestId).toBeTruthy();
-    if (data.success) {
+      const req = new Request('http://localhost/api/v1/parse', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const env = {
+        COBALT_PRIMARY_URL: process.env.COBALT_PRIMARY_URL || '',
+        RATE_LIMIT_COUNT: '1000',
+      };
+      const res = await worker.fetch(req, env, {} as any);
+      const data = (await res.json()) as any;
+      expect(data.requestId).toBeTruthy();
+      expect(data.success, data.error?.code || 'missing parse result').toBe(true);
+      expect(data.platform).toBe(platform);
       expect(Array.isArray(data.media)).toBe(true);
       expect(data.media.length).toBeGreaterThan(0);
-    } else {
-      expect(data.error?.code).toMatch(
-        /INVALID_URL|UNSUPPORTED_PLATFORM|PRIVATE_CONTENT|UPSTREAM_BLOCKED|UPSTREAM_TIMEOUT|COOKIE_REQUIRED|PARSE_FAILED|RATE_LIMITED|INTERNAL_ERROR/
-      );
-    }
-  });
+    }, 30000);
+  }
 });
