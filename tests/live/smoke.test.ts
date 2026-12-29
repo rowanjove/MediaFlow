@@ -73,12 +73,12 @@ describe.skipIf(!enabled)('真实链接冒烟', () => {
       // Distinguish a skipped probe from a successful media extraction in both reports.
       const detail = code + ' / ' + (reason || 'optional');
       if (process.env.GITHUB_ACTIONS === 'true') {
-        console.warn('::warning title=Live probe ' + label + '::' + detail);
+        // The workflow emits annotations from this file, outside Vitest output capture.
         if (process.env.LIVE_WARNINGS_FILE) {
           appendFileSync(process.env.LIVE_WARNINGS_FILE, JSON.stringify([label, detail]) + '\n');
         }
       }
       ctx.skip(detail);
-    }, 30000);
+    }, 45000);
   }
 });

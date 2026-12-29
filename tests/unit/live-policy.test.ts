@@ -11,6 +11,7 @@ describe('public live probe policy', () => {
     ['weibo', 'COOKIE_REQUIRED', 'login'],
     ['weibo', 'PARSE_FAILED', '所有解析尝试均未成功: fetch failed'],
     ['lishipin', 'PARSE_FAILED', 'fetch failed'],
+    ['xiaohongshu', 'PARSE_FAILED', '所有解析尝试均未成功: fetch failed'],
   ])('warns only for identified hosted limits on %s', (platform, code, message) => {
     expect(warningReason(platform, code, message, true, false)).toBeTruthy();
     expect(warningReason(platform, code, message, false, false)).toBeUndefined();
@@ -19,6 +20,7 @@ describe('public live probe policy', () => {
   it.each([
     ['bilibili', 'UPSTREAM_BLOCKED', 'HTTP 500'],
     ['xiaohongshu', 'CONTENT_NOT_FOUND', 'deleted'],
+    ['xiaohongshu', 'PARSE_FAILED', '小红书页面状态数据 JSON 反序列化失败'],
     ['weibo', 'PARSE_FAILED', 'empty media'],
     ['lishipin', 'PARSE_FAILED', '梨视频数据缺失'],
     ['douyin', 'PARSE_FAILED', 'fetch failed'],

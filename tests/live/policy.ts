@@ -18,6 +18,6 @@ export function warningReason(
   if (platform === 'twitter' && !cobaltConfigured && code === 'PARSE_FAILED' &&
       message.includes('需要自建 Cobalt')) return 'missing-cobalt';
   if (platform === 'weibo' && code === 'COOKIE_REQUIRED') return 'login-required';
-  if ((platform === 'weibo' || platform === 'lishipin') &&
+  if (['weibo', 'lishipin', 'xiaohongshu'].includes(platform) &&
       code === 'PARSE_FAILED' && /(?:^|: )fetch failed$/i.test(message)) return 'network';
 }
