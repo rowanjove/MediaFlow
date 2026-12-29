@@ -57,6 +57,13 @@ describe.skipIf(!enabled)('真实链接冒烟', () => {
         try {
           const response = await request(resource, init);
           console.log(JSON.stringify({ platform, stage, status: response.status }));
+          if (platform === 'xinpianchang' && stage === 'source' && response.ok) {
+            const text = await response.clone().text();
+            console.log(JSON.stringify({ platform, pageLength: text.length,
+              next: text.includes('__NEXT_DATA__'), hasArticle: text.includes('media_play_token'),
+              accessPage: /请求已被阻断|Web应用防火墙|Access Denied|Request blocked|安全访问验证/i.test(text),
+              login: /\/login\b/.test(new URL(response.url).pathname) }));
+          }
           return response;
         } catch (err: any) {
           const cause = String(err?.cause?.code || err?.name);

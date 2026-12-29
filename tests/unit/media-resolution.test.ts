@@ -20,6 +20,24 @@ const parse = (s: string) => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('public player responses', () => {
+  it('retries a transient connection error once but never retries an HTTP denial', async () => {
+    const get = vi.fn().mockRejectedValueOnce({ cause: { code: 'UND_ERR_CONNECT_TIMEOUT' } })
+      .mockResolvedValueOnce(Response.json({ data: { moment: { videoInfo: {
+        definitions: [{ url: 'https://cdn.huya.com/video.mp4' }],
+      } } } })).mockResolvedValueOnce(new Response(null, { status: 403 }));
+    vi.stubGlobal('fetch', get);
+    const url = 'https://v.huya.com/play/928604826.html';
+    expect((await parse(url)).media).toHaveLength(1);
+    await expect(parse(url)).rejects.toMatchObject({ code: 'UPSTREAM_BLOCKED' });
+    expect(get).toHaveBeenCalledTimes(3);
+  });
+  it('distinguishes a denied XPC page from a page missing structured data', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response('<title>请求已被阻断</title>'))
+      .mockResolvedValueOnce(new Response('<title>作品页</title>')));
+    const url = 'https://www.xinpianchang.com/a123';
+    await expect(parse(url)).rejects.toMatchObject({ code: 'UPSTREAM_BLOCKED' });
+    await expect(parse(url)).rejects.toMatchObject({ code: 'PARSE_FAILED' });
+  });
   it('recognizes the current Pear link and rejects a removed article', async () => {
     const get = vi.fn(async () => Response.json({ resultCode: '5', resultMsg: '该文章已经下线！' }));
     vi.stubGlobal('fetch', get);

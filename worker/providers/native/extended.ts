@@ -101,10 +101,19 @@ async function fetchJson(
   init: RequestInit = {},
   explicitPlatform?: Platform
 ): Promise<any> {
-  const res = await fetch(url, {
+  const request = () => fetch(url, {
     signal: ctx.signal,
     ...init,
     headers: { 'User-Agent': MOBILE_UA, ...(init.headers as Record<string, string> | undefined) },
+  });
+  // One retry within the original parse deadline for transient connection failures.
+  // Never replay POSTs, HTTP denials, invalid JSON or aborted requests.
+  const res = await request().catch(async err => {
+    const code = err?.cause?.code;
+    if (ctx.signal.aborted || (init.method || 'GET') !== 'GET' || init.body ||
+        !['EAI_AGAIN', 'ECONNRESET', 'ETIMEDOUT', 'UND_ERR_CONNECT_TIMEOUT'].includes(code)) throw err;
+    if (!['liveapi.huya.com', 'www.pearvideo.com'].includes(new URL(url).hostname)) throw err;
+    return request();
   });
   if (!res.ok) {
     const plat = explicitPlatform || inferPlatformFromUrl(url);
@@ -503,7 +512,10 @@ async function parseXinpianchang(input: ProviderParseInput, ctx: ProviderContext
     'User-Agent': DESKTOP_UA,
     Referer: 'https://www.xinpianchang.com/',
   });
-  const m = html.match(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  const m = html.match(/<script\b[^>]*\bid\s*=\s*["']__NEXT_DATA__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if (!m && /请求已被阻断|Web应用防火墙|Access Denied|Request blocked|安全访问验证/i.test(html)) {
+    fail('xinpianchang', '新片场返回访问拦截页', true);
+  }
   if (!m?.[1]) fail('xinpianchang', '新片场页面无数据');
   const data = JSON.parse(m[1].trim())?.props?.pageProps?.detail;
   if (data?.is_private || data?.user_permission?.download_status === false) {
