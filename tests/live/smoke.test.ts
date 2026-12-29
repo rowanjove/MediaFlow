@@ -29,7 +29,11 @@ async function parse(url: string) {
   });
   const res = await worker.fetch(
     req,
-    { COBALT_PRIMARY_URL: 'https://api.cobalt.tools', RATE_LIMIT_COUNT: '1000' },
+    {
+      COBALT_PRIMARY_URL: process.env.COBALT_PRIMARY_URL || '',
+      COBALT_API_KEY: process.env.COBALT_API_KEY || '',
+      RATE_LIMIT_COUNT: '1000',
+    },
     {} as any
   );
   return (await res.json()) as any;
@@ -45,7 +49,7 @@ describe.skipIf(!enabled)('真实链接冒烟', () => {
         got: data.platform,
         media: data.media?.length || 0,
         error: data.error?.code,
-        message: data.error?.message,
+        required: Boolean(mustSucceed),
         provider: data.provider?.id,
       })
     );
@@ -55,7 +59,7 @@ describe.skipIf(!enabled)('真实链接冒烟', () => {
       expect(data.media.length).toBeGreaterThan(0);
       expect(data.media[0].url).toMatch(/^https?:\/\//);
     } else if (mustSucceed) {
-      expect.fail(`${platform} 必须解析成功: ${data.error?.code} ${data.error?.message}`);
+      expect.fail(`${platform} 必须解析成功: ${data.error?.code}`);
     } else {
       expect(data.error?.code).toBeTruthy();
     }

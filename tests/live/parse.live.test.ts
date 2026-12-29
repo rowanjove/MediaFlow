@@ -25,6 +25,7 @@ describe.skipIf(!enabled)('Live parse（真实公开链接）', () => {
       });
       const env = {
         COBALT_PRIMARY_URL: process.env.COBALT_PRIMARY_URL || '',
+        COBALT_API_KEY: process.env.COBALT_API_KEY || '',
         RATE_LIMIT_COUNT: '1000',
       };
       const res = await worker.fetch(req, env, {} as any);

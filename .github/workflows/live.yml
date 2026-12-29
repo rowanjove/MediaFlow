@@ -30,6 +30,7 @@ jobs:
           LIVE_TIKTOK_URL: ${{ secrets.LIVE_TIKTOK_URL }}
           LIVE_INSTAGRAM_URL: ${{ secrets.LIVE_INSTAGRAM_URL }}
           COBALT_PRIMARY_URL: ${{ secrets.COBALT_PRIMARY_URL }}
+          COBALT_API_KEY: ${{ secrets.COBALT_API_KEY }}
         run: npm run test:live -- --reporter=verbose --reporter=json --outputFile.json=live-report.json
       - name: Summarize observed results without printing configured URLs
         if: always()
