@@ -11,6 +11,10 @@ export function warningReason(
       /HTTP (403|412|429)\b/.test(message)) return 'access-limited';
   if (platform === 'xiaohongshu' && code === 'UPSTREAM_BLOCKED' &&
       message.includes('仅允许在应用内查看')) return 'app-only';
+  if (platform === 'xiaohongshu' && code === 'UPSTREAM_BLOCKED' &&
+      message.includes('返回应用或登录限制页')) return 'access-limited';
+  if (platform === 'xiaohongshu' && code === 'CONTENT_NOT_FOUND' &&
+      message.includes('返回 404 提示页')) return 'upstream-404';
   if (platform === 'twitter' && !cobaltConfigured && code === 'PARSE_FAILED' &&
       message.includes('需要自建 Cobalt')) return 'missing-cobalt';
   if (platform === 'weibo' && code === 'COOKIE_REQUIRED') return 'login-required';

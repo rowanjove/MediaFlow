@@ -6,6 +6,8 @@ describe('public live probe policy', () => {
     ['bilibili', 'UPSTREAM_BLOCKED', 'B站 API 请求受阻 HTTP 412'],
     ['xiaohongshu', 'UPSTREAM_BLOCKED', '小红书仅允许在应用内查看此内容'],
     ['twitter', 'PARSE_FAILED', '该国际平台需要自建 Cobalt。'],
+    ['xiaohongshu', 'CONTENT_NOT_FOUND', '小红书返回 404 提示页，无法确认笔记状态'],
+    ['xiaohongshu', 'UPSTREAM_BLOCKED', '小红书返回应用或登录限制页'],
     ['weibo', 'COOKIE_REQUIRED', 'login'],
     ['weibo', 'PARSE_FAILED', '所有解析尝试均未成功: fetch failed'],
     ['lishipin', 'PARSE_FAILED', 'fetch failed'],

@@ -96,7 +96,19 @@ export class XiaohongshuProvider implements MediaProvider {
       (Object.values(detailMap)[0] as any)?.note;
 
     if (!note) {
-      throw new AppError('CONTENT_NOT_FOUND', '小红书笔记不存在或已被删除', {
+      const path = res.url ? new URL(res.url).pathname : input.url.pathname;
+      if (html.includes('当前内容仅支持在小红书') || /^\/login(?:\/|$)/.test(path)) {
+        throw new AppError('UPSTREAM_BLOCKED', '小红书返回应用或登录限制页', {
+          platform: 'xiaohongshu', isRetryable: false,
+        });
+      }
+      // An explicit upstream error page differs from a missing field on a note page.
+      if (/^\/404(?:\/|$)/.test(path)) {
+        throw new AppError('CONTENT_NOT_FOUND', '小红书返回 404 提示页，无法确认笔记状态', {
+          platform: 'xiaohongshu', isRetryable: false,
+        });
+      }
+      throw new AppError('CONTENT_NOT_FOUND', '小红书页面中未找到笔记详情', {
         platform: 'xiaohongshu',
         isRetryable: false,
       });

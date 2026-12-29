@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -45,6 +45,9 @@ jobs:
           const warnings = new Map(fs.existsSync(file)
             ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
             : []);
+          for (const [name, detail] of warnings) {
+            console.log('::warning title=Probe ' + name + '::' + detail);
+          }
           let ok = 0, failed = 0, skipped = 0;
           const lines = ['## Live parse results', '', '| Platform | Result |', '|---|---|'];
           for (const suite of report.testResults) {

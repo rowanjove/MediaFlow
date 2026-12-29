@@ -377,6 +377,19 @@ describe('public probe parser contracts', () => {
     )).rejects.toMatchObject({ code: 'UPSTREAM_BLOCKED', platform: 'xiaohongshu' });
   });
 
+  it.each([
+    ['/404', '返回 404 提示页'],
+    ['/login', '返回应用或登录限制页'],
+    ['/explore/fixture', '未找到笔记详情'],
+  ])('distinguishes an explicit XHS landing page at %s', async (path, fragment) => {
+    const response = new Response('<script>window.__INITIAL_STATE__ = {"note":{}}</script>');
+    Object.defineProperty(response, 'url', { value: 'https://www.xiaohongshu.com' + path });
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    await expect(new XiaohongshuProvider().parse(
+      input('https://www.xiaohongshu.com/explore/fixture', 'xiaohongshu'), ctx
+    )).rejects.toThrow(fragment);
+  });
+
   it('extracts a Weibo public media stream from a valid payload', async () => {
     const { WeiboProvider } = await import('../../worker/providers/native/weibo');
     const url = 'https://cdn.example.com/sample.mp4';
