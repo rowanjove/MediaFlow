@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { warningReason } from '../live/policy';
+
+describe('public live probe policy', () => {
+  it.each([
+    ['bilibili', 'UPSTREAM_BLOCKED', 'B站 API 请求受阻 HTTP 412'],
+    ['xiaohongshu', 'UPSTREAM_BLOCKED', '小红书仅允许在应用内查看此内容'],
+    ['twitter', 'PARSE_FAILED', '该国际平台需要自建 Cobalt。'],
+    ['weibo', 'COOKIE_REQUIRED', 'login'],
+    ['weibo', 'PARSE_FAILED', '所有解析尝试均未成功: fetch failed'],
+    ['lishipin', 'PARSE_FAILED', 'fetch failed'],
+  ])('warns only for identified hosted limits on %s', (platform, code, message) => {
+    expect(warningReason(platform, code, message, true, false)).toBeTruthy();
+    expect(warningReason(platform, code, message, false, false)).toBeUndefined();
+    expect(warningReason(platform, 'INTERNAL_ERROR', message, true, false)).toBeUndefined();
+  });
+  it.each([
+    ['bilibili', 'UPSTREAM_BLOCKED', 'HTTP 500'],
+    ['xiaohongshu', 'CONTENT_NOT_FOUND', 'deleted'],
+    ['weibo', 'PARSE_FAILED', 'empty media'],
+    ['lishipin', 'PARSE_FAILED', '梨视频数据缺失'],
+    ['douyin', 'PARSE_FAILED', 'fetch failed'],
+    ['twitter', 'PARSE_FAILED', '需要自建 Cobalt'],
+  ])('preserves strict failures for %s with configured endpoints', (platform, code, message) => {
+    expect(warningReason(platform, code, message, true, true)).toBeUndefined();
+  });
+});

@@ -366,3 +366,38 @@ describe('Parser fixture 回归', () => {
     expect(caughtErr.isRetryable).toBe(false);
   });
 });
+
+describe('public probe parser contracts', () => {
+  it('distinguishes XHS app-only landing pages from deleted posts', async () => {
+    const response = new Response('<p>当前内容仅支持在小红书 App 查看</p>');
+    Object.defineProperty(response, 'url', { value: 'https://www.xiaohongshu.com/404/sec_fixture' });
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    await expect(new XiaohongshuProvider().parse(
+      input('https://www.xiaohongshu.com/explore/fixture', 'xiaohongshu'), ctx
+    )).rejects.toMatchObject({ code: 'UPSTREAM_BLOCKED', platform: 'xiaohongshu' });
+  });
+
+  it('extracts a Weibo public media stream from a valid payload', async () => {
+    const { WeiboProvider } = await import('../../worker/providers/native/weibo');
+    const url = 'https://cdn.example.com/sample.mp4';
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      data: { mblog: { text: 'Test', page_info: { media_info: { stream_url_hd: url } } } }
+    })));
+    const result = await new WeiboProvider().parse(
+      input('https://weibo.com/detail/123', 'weibo', '123'), { ...ctx, cookies: { weibo: 'fixture' } }
+    );
+    expect(result.media[0].url).toBe(url);
+  });
+
+  it('extracts a Pear Video URL from a valid status payload', async () => {
+    const { extendedProviders } = await import('../../worker/providers/native/extended');
+    const provider = extendedProviders.find(p => p.id === 'lishipin-native')!;
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+      systemTime: '112233', videoInfo: { videos: { srcUrl: 'https://cdn.example.com/112233.mp4' } }
+    })));
+    const result = await provider.parse(
+      input('https://www.pearvideo.com/detail_123', 'lishipin', '123'), ctx
+    );
+    expect(result.media[0].url).toBe('https://cdn.example.com/cont-123.mp4');
+  });
+});

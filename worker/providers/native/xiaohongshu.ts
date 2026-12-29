@@ -30,6 +30,13 @@ export class XiaohongshuProvider implements MediaProvider {
     }
 
     const html = await res.text();
+    // A 200 response may be an app-only interstitial. Do not label it a deleted note.
+    if (res.url && /^\/404\/sec_/.test(new URL(res.url).pathname)
+        && html.includes('当前内容仅支持在小红书')) {
+      throw new AppError('UPSTREAM_BLOCKED', '小红书仅允许在应用内查看此内容', {
+        platform: 'xiaohongshu', isRetryable: false,
+      });
+    }
 
     const stateMatch = html.match(/window\.__INITIAL_STATE__\s*=\s*(\{[\s\S]*?)\s*<\/script>/);
 

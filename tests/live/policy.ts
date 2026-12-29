@@ -1,0 +1,19 @@
+// Only built-in public probes use this policy. Operator-provided samples stay strict.
+export function warningReason(
+  platform: string,
+  code: string,
+  message: string,
+  hosted: boolean,
+  cobaltConfigured: boolean
+): string | undefined {
+  if (!hosted) return;
+  if (platform === 'bilibili' && code === 'UPSTREAM_BLOCKED' &&
+      /HTTP (403|412|429)\b/.test(message)) return 'access-limited';
+  if (platform === 'xiaohongshu' && code === 'UPSTREAM_BLOCKED' &&
+      message.includes('仅允许在应用内查看')) return 'app-only';
+  if (platform === 'twitter' && !cobaltConfigured && code === 'PARSE_FAILED' &&
+      message.includes('需要自建 Cobalt')) return 'missing-cobalt';
+  if (platform === 'weibo' && code === 'COOKIE_REQUIRED') return 'login-required';
+  if ((platform === 'weibo' || platform === 'lishipin') &&
+      code === 'PARSE_FAILED' && /(?:^|: )fetch failed$/i.test(message)) return 'network';
+}

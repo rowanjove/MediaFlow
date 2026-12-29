@@ -22,6 +22,8 @@ jobs:
       - name: Live parse
         env:
           RUN_LIVE_PARSE: '1'
+          LIVE_HOSTED_PROBES: '1'
+          LIVE_WARNINGS_FILE: ${{ runner.temp }}/live-warnings.jsonl
           LIVE_DOUYIN_URL: ${{ secrets.LIVE_DOUYIN_URL }}
           LIVE_XHS_URL: ${{ secrets.LIVE_XHS_URL }}
           LIVE_BILIBILI_URL: ${{ secrets.LIVE_BILIBILI_URL }}
@@ -39,12 +41,25 @@ jobs:
           import fs from 'node:fs';
           if (!fs.existsSync('live-report.json')) throw new Error('Missing live results');
           const report = JSON.parse(fs.readFileSync('live-report.json', 'utf8'));
+          const file = process.env.RUNNER_TEMP + '/live-warnings.jsonl';
+          const warnings = new Map(fs.existsSync(file)
+            ? fs.readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(line => JSON.parse(line))
+            : []);
+          let ok = 0, failed = 0, skipped = 0;
           const lines = ['## Live parse results', '', '| Platform | Result |', '|---|---|'];
           for (const suite of report.testResults) {
             for (const test of suite.assertionResults) {
               const name = test.title.split(' ')[0].replace(/[^a-z0-9_-]/gi, '');
-              lines.push('| ' + name + ' | ' + test.status + ' |');
+              const warning = warnings.get(test.title);
+              const result = warning ? '⚠ ' + warning : test.status;
+              if (!warning) {
+                if (result === 'passed') ok++;
+                else if (result === 'failed') failed++;
+                else skipped++;
+              }
+              lines.push('| ' + name + ' | ' + result + ' |');
             }
           }
+          lines.push('', 'Parsed ' + ok + ' · warnings ' + warnings.size + ' · failed ' + failed + ' · skipped ' + skipped);
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
           NODE
