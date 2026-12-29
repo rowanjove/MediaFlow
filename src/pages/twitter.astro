@@ -4,7 +4,7 @@ import PlatformLanding from '../components/PlatformLanding.astro';
 <PlatformLanding
   platform="twitter"
   name="X (Twitter)"
-  description="优先使用公开 syndication 接口，失败后走 Cobalt。"
+  description="解析公开帖中的视频和图片。站点可配置 FxEmbed 和 Cobalt 备用服务。"
   types={['视频', '图片']}
-  notes="状态为 Beta。私密账号与受保护推文不会解析。"
+  notes="启用 FxEmbed 时，原生解析遇到可重试错误后会将帖子数字 ID 发给该服务。仅支持公开内容。"
 />

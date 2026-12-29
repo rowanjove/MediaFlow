@@ -23,14 +23,19 @@ export class TwitterProvider implements MediaProvider {
       throw new AppError('PARSE_FAILED', '未识别到推文 ID', { platform: 'twitter' });
     }
 
+    const primary = new AbortController();
+    const cancel = () => primary.abort();
+    context.signal.addEventListener('abort', cancel, { once: true });
+    if (context.signal.aborted) cancel();
+    const timer = context.env.ENABLE_FXEMBED === '1' ? setTimeout(cancel, 6000) : undefined;
     try {
-      return await this.syndication(input, context, statusId);
+      return await this.syndication(input, { ...context, signal: primary.signal }, statusId);
     } catch (err) {
       if (context.env.ENABLE_FXEMBED !== '1' || context.signal.aborted ||
           !/^\d{1,22}$/.test(statusId) || (err instanceof AppError && !err.isRetryable)) throw err;
       // Opt-in public metadata only. Do not forward the input URL, author, cookies or search params.
       const resp = await fetch('https://api.fxtwitter.com/i/status/' + statusId, {
-        signal: context.signal, redirect: 'error',
+        signal: context.signal, redirect: 'manual',
         headers: { 'User-Agent': 'MediaFlow/1.0 (+https://github.com/rowanjove/MediaFlow)' },
       });
       if (!resp.ok) {
@@ -44,7 +49,8 @@ export class TwitterProvider implements MediaProvider {
         const photo = item?.type === 'photo';
         if (!photo && !['video', 'gif'].includes(item?.type)) return [];
         if (typeof item.url !== 'string' || /["'<>\s\\]/.test(item.url)) return [];
-        const url = URL.canParse(item.url) ? new URL(item.url) : null;
+        let url: URL;
+        try { url = new URL(item.url); } catch { return []; }
         if (!url || url.origin !== (photo ? 'https://pbs.twimg.com' : 'https://video.twimg.com') ||
             url.username || url.password || (!photo && !/\.mp4$/i.test(url.pathname))) return [];
         return [{ type: photo ? 'image' : 'video', url: url.href, width: item.width, height: item.height,
@@ -59,6 +65,9 @@ export class TwitterProvider implements MediaProvider {
         content: { type: !images ? 'video' : images === media.length ? 'images' : 'mixed', title: post.text },
         media,
       };
+    } finally {
+      clearTimeout(timer);
+      context.signal.removeEventListener('abort', cancel);
     }
   }
 

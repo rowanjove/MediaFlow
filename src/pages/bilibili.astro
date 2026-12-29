@@ -6,5 +6,5 @@ import PlatformLanding from '../components/PlatformLanding.astro';
   name="哔哩哔哩"
   description="解析公开 B 站视频，尽量分离视频轨与音频轨。"
   types={['视频', '音频轨']}
-  notes="高清 DASH 流在无 Cookie 时可能失败。配置 BILIBILI_COOKIE 可提高成功率。不转码、不合并音视频。"
+  notes="DASH 视频和音频是独立轨道。部分地址要求原视频页作为请求来源，直接打开可能收到 403。可通过原链接播放。"
 />

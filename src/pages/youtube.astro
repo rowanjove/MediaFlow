@@ -4,7 +4,7 @@ import PlatformLanding from '../components/PlatformLanding.astro';
 <PlatformLanding
   platform="youtube"
   name="YouTube"
-  description="通过 Cobalt 上游解析公开 YouTube 视频与音频。"
+  description="尝试读取公开的 YouTube 视频流，可选用站点配置的 Cobalt 服务。"
   types={['视频', '音频']}
-  notes="Extended 能力：没有原生 Parser，必须配置 Cobalt。本站不转码、不缓存媒体文件。"
+  notes="登录或人机验证可能阻止解析。仅有音频或无声视频轨道时，不会将它标成完整 MP4。"
 />

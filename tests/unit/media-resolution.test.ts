@@ -43,7 +43,8 @@ describe('public player responses', () => {
     expect(api.hostname).toBe('mod-api.xinpianchang.com');
     expect(api.searchParams.get('expiredAt')).toBe('123');
     expect(api.searchParams.get('token')).toBe(video.token);
-    expect(get.mock.calls[1][1].redirect).toBe('error');
+    expect(get.mock.calls[1][1].redirect).toBe('manual');
+    expect(get.mock.calls[1][1].headers.Origin).toBe('https://www.xinpianchang.com');
     expect(JSON.stringify(result)).not.toContain(video.token);
   });
   it('does not parse an app-only placeholder as a Meipai video', async () => {
@@ -87,6 +88,7 @@ describe('optional international backends', () => {
     if (url.includes('evil')) await expect(req).rejects.toMatchObject({ code: 'PARSE_FAILED' });
     else expect((await req).media[0].url).toBe(url);
     expect(get.mock.calls[1][0]).toBe('https://api.fxtwitter.com/i/status/1234');
+    expect(get.mock.calls[1][1].redirect).toBe('manual');
     expect(JSON.stringify(get.mock.calls[1])).not.toContain('never-forward');
   });
   it('keeps YouTube login restrictions visible and rejects audio-only streams', async () => {

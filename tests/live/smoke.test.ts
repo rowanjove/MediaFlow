@@ -1,7 +1,7 @@
 import { appendFileSync } from 'node:fs';
 import { verifyMedia } from './media';
 import { warningReason } from './policy';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import worker from '../../worker/index';
 
 const enabled =
@@ -48,7 +48,23 @@ describe.skipIf(!enabled)('真实链接冒烟', () => {
   for (const [index, { platform, url, mustSucceed }] of cases.entries()) {
     const label = platform + ' #' + (index + 1);
     it(label, async (ctx) => {
-      const data = await parse(url);
+      // Public probes only. Report stage and transport error, never URLs, keys or upstream text.
+      const request = globalThis.fetch;
+      const trace = vi.spyOn(globalThis, 'fetch').mockImplementation(async (resource, init) => {
+        const host = new URL(resource instanceof Request ? resource.url : String(resource)).hostname;
+        const stage = host === 'mod-api.xinpianchang.com' ? 'player' :
+          host === 'api.fxtwitter.com' ? 'fxembed' : 'source';
+        try {
+          const response = await request(resource, init);
+          console.log(JSON.stringify({ platform, stage, status: response.status }));
+          return response;
+        } catch (err: any) {
+          const cause = String(err?.cause?.code || err?.name);
+          console.log(JSON.stringify({ platform, stage, transport: /^[A-Z_0-9]{2,45}$/.test(cause) ? cause : 'network' }));
+          throw err;
+        }
+      });
+      const data = await parse(url).finally(() => trace.mockRestore());
       expect(data.requestId).toBeTruthy();
       expect(data.platform).toBe(platform);
       expect(typeof data.success).toBe('boolean');
@@ -73,7 +89,13 @@ describe.skipIf(!enabled)('真实链接冒烟', () => {
         'PARSE_FAILED', 'UPSTREAM_BLOCKED', 'CONTENT_NOT_FOUND', 'COOKIE_REQUIRED',
         'UPSTREAM_TIMEOUT', 'RATE_LIMITED', 'PRIVATE_CONTENT', 'PROVIDER_UNAVAILABLE',
       ].includes(code);
-      console.log(JSON.stringify({ platform, ok: false, code, reason, required: !!mustSucceed }));
+      const diagnostic = new Map([
+        ['新片场页面无数据', 'missing-page-data'],
+        ['未获得当前作品的公开播放数据', 'player-mismatch'],
+        ['未找到新片场视频', 'no-renditions'],
+        ['新片场未返回可用流地址', 'no-public-urls'],
+      ]).get(data.error.message);
+      console.log(JSON.stringify({ platform, ok: false, code, reason, diagnostic, required: !!mustSucceed }));
       if (!reason && !optional) expect.fail(label + ' failed: ' + code);
 
       // Distinguish a skipped probe from a successful media extraction in both reports.

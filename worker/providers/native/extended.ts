@@ -520,7 +520,9 @@ async function parseXinpianchang(input: ProviderParseInput, ctx: ProviderContext
     api.searchParams.set('expiredAt', String(info.expiredAt));
     api.searchParams.set('extend', 'userInfo,userStatus');
     const player = await fetchJson(api.href, ctx, {
-      redirect: 'error', headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://www.xinpianchang.com/' },
+      redirect: 'manual', headers: {
+        'User-Agent': DESKTOP_UA, Referer: 'https://www.xinpianchang.com/', Origin: 'https://www.xinpianchang.com',
+      },
     }, 'xinpianchang');
     if (player?.data?.private || player?.data?.mid !== info.vid) {
       fail('xinpianchang', '未获得当前作品的公开播放数据');
